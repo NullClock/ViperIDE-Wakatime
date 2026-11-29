@@ -455,6 +455,59 @@ body.loaded {
     line-height: 1.2em;
 }
 
+/* WakaTime settings */
+
+#menu-wakatime-list > div {
+    margin: 8px 0;
+    line-height: 1.2em;
+}
+
+#menu-wakatime .wakatime-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+#menu-wakatime .wakatime-field input {
+    width: 100%;
+    padding: 4px 6px;
+    background: var(--bg-color-edit);
+    border: 1px solid hsla(0, 0%, 60%, .4);
+    color: var(--fg-color);
+    font: inherit;
+    font-size: 0.9em;
+}
+
+#menu-wakatime .wakatime-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#menu-wakatime button {
+    padding: 4px 9px;
+    background: var(--bg-color-edit);
+    border: 1px solid hsla(0, 0%, 60%, .4);
+    border-radius: 3px;
+    font-size: 0.9em;
+    white-space: nowrap;
+}
+
+#wakatime-status {
+    font-size: 0.85em;
+}
+
+#wakatime-status[data-state="ok"] { color: var(--connected-passive); }
+#wakatime-status[data-state="error"] { color: #ff7272; }
+#wakatime-status[data-state="pending"] { color: var(--fg-color-highlight); }
+
+#wakatime-note {
+    margin-top: 12px;
+    font-size: 0.85em;
+    opacity: 0.75;
+    line-height: 1.35;
+}
+
 /* About */
 
 .about-header {

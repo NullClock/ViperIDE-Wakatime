@@ -48,6 +48,7 @@ import fsCache from './fs_cache.js'
 import { createZipSync } from './zip.js'
 
 import { initControlClient } from './control_client.js'
+import { initWakaTime } from './wakatime.js'
 
 import { library, dom } from '@fortawesome/fontawesome-svg-core'
 import { faUsb, faBluetoothB } from '@fortawesome/free-brands-svg-icons'
@@ -55,7 +56,7 @@ import { faLink, faBars, faDownload, faCirclePlay, faCircleStop, faFolder, faFil
          faCube, faTools, faSliders, faCircleInfo, faStar, faExpand, faCertificate,
          faPlug, faArrowUpRightFromSquare, faTerminal, faBug, faGaugeHigh,
          faTrashCan, faArrowsRotate, faPowerOff, faPlus, faXmark,
-         faFolderOpen
+         faFolderOpen, faClock
        } from '@fortawesome/free-solid-svg-icons'
 import { faMessage, faCircleDown } from '@fortawesome/free-regular-svg-icons'
 
@@ -64,7 +65,7 @@ library.add(faLink, faBars, faDownload, faCirclePlay, faCircleStop, faFolder, fa
          faCube, faTools, faSliders, faCircleInfo, faStar, faExpand, faCertificate,
          faPlug, faArrowUpRightFromSquare, faTerminal, faBug, faGaugeHigh,
          faTrashCan, faArrowsRotate, faPowerOff, faPlus, faXmark,
-         faFolderOpen)
+         faFolderOpen, faClock)
 library.add(faMessage, faCircleDown)
 dom.watch()
 
@@ -89,6 +90,7 @@ const isLocalhost = (() => {
 
 let editor, term, port
 let editorFn = ''
+let wakatime = null
 let isInRunMode = false
 let devInfo = null
 let connType = null
@@ -1614,6 +1616,10 @@ async function _loadContent(fn, content, editorElement, { external=null } = {}) 
 
         const scheduleSync = makeCoalesced(1000)
         addUpdateHandler(editor, (update) => {
+            // Typing and cursor moves are both coding signals for WakaTime.
+            if (wakatime && (update.docChanged || update.selectionSet)) {
+                wakatime.trackFile({ fn: getTabFileName(editorElement) || tabFn, editor })
+            }
             if (!update.docChanged) return
             // The tab knows the current name; this one goes stale on a move
             const key = getTabFileName(editorElement) || tabFn
@@ -2159,6 +2165,8 @@ export function applyTranslation() {
         QS('#menu-file-title').innerText = T('menu.file-mgr')
         QS('#menu-pkg-title').innerText = T('menu.package-mgr')
         QS('#menu-settings-title').innerText = T('menu.settings')
+        QS('#menu-wakatime-title').innerText = T('menu.wakatime')
+        QS('a[data-target="menu-wakatime"]').setAttribute('title', T('menu.wakatime'))
 
         try {
             QID('no-files').innerText = T('files.no-files')
@@ -2182,6 +2190,13 @@ export function applyTranslation() {
 
         QS('label[for=lang]').innerText = T('settings.lang')
         QS('label[for=zoom]').innerText = T('settings.zoom')
+
+        QS('#wakatime-enabled-label').innerText = T('wakatime.enabled')
+        QS('#wakatime-api-url-label').innerText = T('wakatime.api-url')
+        QS('#wakatime-api-key-label').innerText = T('wakatime.api-key')
+        QS('#wakatime-api-key-help').innerText = T('wakatime.api-key-help')
+        QS('#wakatime-test').innerText = T('wakatime.test')
+        QS('#wakatime-note').innerText = T('wakatime.note')
 
         QS('#about-cta').innerHTML = T('about.cta')
         QS('#report-bug').innerHTML = T('about.report-bug')
@@ -2332,6 +2347,13 @@ function showOfflineReadyToast(version) {
 
     setupTabs(QID('side-menu'))
     setupTabs(QID('terminal-container'))
+
+    wakatime = initWakaTime({
+        pluginVersion: VIPER_IDE_VERSION,
+        machineName: getUserUID(),
+        getActiveFile: () => ({ fn: editorFn, editor }),
+        getEditorFromElement,
+    })
 
     toastr.options.preventDuplicates = true;
 

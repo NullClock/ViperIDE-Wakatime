@@ -42,9 +42,14 @@ def remove_files(*filenames):
         except FileNotFoundError:
             pass
 
+def glob_in_dir(dirname, pattern):
+    # glob.glob(..., root_dir=...) requires Python 3.10; keep builds working
+    # on older interpreters by globbing a joined path and returning basenames.
+    return [path.basename(p) for p in glob.glob(path.join(dirname, pattern))]
+
 def gen_translations(src, dst):
     result = {}
-    for fn in glob.glob('*.json', root_dir=src):
+    for fn in glob_in_dir(src, '*.json'):
         lang = fn.replace('.json', '')
         result[lang] = json.loads(readfile(path.join(src, fn)))
     with open(dst, 'w', encoding='utf-8') as f:
@@ -84,7 +89,7 @@ def vendor_pypi_package(spec, dest):
     # pip also drops console scripts and metadata into the target; neither
     # belongs in the on-device filesystem image.
     rmtree(path.join(dest, "bin"), ignore_errors=True)
-    for meta in glob.glob("*.dist-info", root_dir=dest):
+    for meta in glob_in_dir(dest, "*.dist-info"):
         rmtree(path.join(dest, meta), ignore_errors=True)
 
 def patch_python_minifier(dest):
@@ -170,7 +175,7 @@ if __name__ == "__main__":
     # mpy-cross ships one binary per .mpy ABI; python_utils.js picks the one the
     # connected board can import, so all of them have to be served.
     mpy_cross = "node_modules/@vshymanskyy/mpy-cross-wasm/build"
-    for wasm in sorted(glob.glob("mpy-cross-v*.wasm", root_dir=mpy_cross)):
+    for wasm in sorted(glob_in_dir(mpy_cross, "mpy-cross-v*.wasm")):
         cp(path.join(mpy_cross, wasm), f"./build/assets/{wasm}")
     cp("node_modules/@astral-sh/ruff-wasm-web/ruff_wasm_bg.wasm", "./build/assets/ruff_wasm_bg.wasm")
 

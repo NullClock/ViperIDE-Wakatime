@@ -20,7 +20,8 @@
         "menu": {
             "package-mgr": "Package Manager",
             "file-mgr": "File Manager",
-            "settings": "Settings"
+            "settings": "Settings",
+            "wakatime": "WakaTime"
         },
         "files": {
             "no-files": "no files",
@@ -42,6 +43,14 @@
             "lang": "Language",
             "zoom": "Zoom",
             "install-package-source": "Skip compiling .py → .mpy"
+        },
+        "wakatime": {
+            "enabled": "Track coding time",
+            "api-url": "API Base URL",
+            "api-key": "API Key",
+            "api-key-help": "Get your API key",
+            "test": "Test connection",
+            "note": "Coding activity is sent to WakaTime as you edit files. These settings are stored in this browser only."
         },
         "about": {
             "cta": "If you like ViperIDE, please <a id='gh-star'>give it a GitHub star</a> ⭐ and spread the word on social media 📢",

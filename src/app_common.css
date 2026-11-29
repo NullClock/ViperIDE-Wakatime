@@ -275,6 +275,7 @@ option {
 .fa-sliders { color: #ccd6dd }
 .fa-trash-can { color: #ccd6dd }
 .fa-star { color: #ffcc4d; }
+.fa-clock { color: #87c244; }
 
 .highlight {
     background: var(--bg-color-edit);

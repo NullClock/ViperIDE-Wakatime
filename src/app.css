@@ -455,6 +455,21 @@ body.loaded {
     line-height: 1.2em;
 }
 
+/* Today's total lives on the WakaTime tab in the bottom-left icon strip. */
+#menu-tabs .wakatime-today {
+    display: inline-block;
+    max-width: 6em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.6em;
+    white-space: nowrap;
+    color: var(--connected-passive);
+}
+
+#menu-tabs .wakatime-today:empty {
+    display: none;
+}
+
 /* WakaTime settings */
 
 #menu-wakatime-list > div {

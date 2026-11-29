@@ -19,7 +19,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      VIPER_IDE_BASE_URL: https://viper-ide.org
+      VIPER_IDE_BASE_URL: https://c.memblu.us.to
       CORS_PROXY: ${{ secrets.CORS_PROXY }}
     steps:
       - name: Checkout

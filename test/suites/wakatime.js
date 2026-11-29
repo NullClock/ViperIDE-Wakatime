@@ -71,7 +71,7 @@ describe('WakaTime', () => {
             now: () => now,
             flushDelay: 60 * 60 * 1000, // tests flush explicitly
             machineName: 'viper-test',
-            pluginVersion: '0.6.7',
+            pluginVersion: '0.6.8',
             ...overrides,
         })
         clients.push(c)
@@ -192,7 +192,7 @@ describe('WakaTime', () => {
             editor: editorView('a\nbcd', 3),
             isWrite: true,
             time: 1700000000000,
-            plugin: 'ViperIDE/0.6.7',
+            plugin: 'ViperIDE/0.6.8',
         })
         assert.equal(hb.entity, '/main.py')
         assert.equal(hb.type, 'file')
@@ -204,7 +204,7 @@ describe('WakaTime', () => {
         assert.equal(hb.lineno, 2)
         assert.equal(hb.cursorpos, 2)
         assert.isTrue(hb.is_write)
-        assert.equal(hb.plugin, 'ViperIDE/0.6.7')
+        assert.equal(hb.plugin, 'ViperIDE/0.6.8')
     })
 
     it('uses the configured project name in tracked heartbeats', async () => {
@@ -257,7 +257,7 @@ describe('WakaTime', () => {
         const body = JSON.parse(options.body)
         assert.equal(body.length, 1)
         assert.equal(body[0].entity, '/main.py')
-        assert.equal(body[0].plugin, 'ViperIDE/0.6.7')
+        assert.equal(body[0].plugin, 'ViperIDE/0.6.8')
         assert.equal(c.queue.length, 0)
     })
 

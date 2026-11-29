@@ -22,6 +22,7 @@ const HEARTBEAT_TIMEOUT_MS = 2 * 60 * 1000
 const MAX_BATCH = 25
 const MAX_QUEUE = 200
 const FLUSH_DELAY_MS = 1000
+const STATUS_REFRESH_MS = 60 * 1000
 export const DEFAULT_PROJECT_NAME = 'ViperIDE'
 
 const LANGUAGES = {
@@ -154,6 +155,7 @@ export class WakaTime {
         this.flushTimer = null
         this.sending = null
         this.paused = false
+        this.statusRefreshTimer = null
         this.lastErrorAt = 0
         this.config = this.loadConfig()
     }
@@ -360,6 +362,8 @@ export class WakaTime {
     dispose() {
         if (this.flushTimer) { clearTimeout(this.flushTimer) }
         this.flushTimer = null
+        if (this.statusRefreshTimer) { clearInterval(this.statusRefreshTimer) }
+        this.statusRefreshTimer = null
     }
 }
 
@@ -379,6 +383,7 @@ export function initWakaTime(options = {}) {
     const apiKey = get('wakatime-api-key')
     const testButton = get('wakatime-test')
     const status = get('wakatime-status')
+    const todayBadge = get('wakatime-today')
     if (!enabled || !apiUrl || !apiKey || !testButton) { return client }
 
     // Normalize and store the config immediately, so even an untouched install
@@ -393,6 +398,45 @@ export function initWakaTime(options = {}) {
         if (!status) { return }
         status.textContent = message
         status.dataset.state = state
+    }
+
+    const todayTitle = text('wakatime.today-title', "Today's coding time")
+    let lastStatusAt = 0
+    let statusInFlight = null
+
+    function clearToday() {
+        if (!todayBadge) { return }
+        todayBadge.textContent = ''
+        todayBadge.removeAttribute('title')
+        lastStatusAt = 0
+    }
+
+    function showToday(value) {
+        if (!todayBadge) { return }
+        const display = !value || value === 'Connected' ? '0m' : String(value)
+        todayBadge.textContent = display
+        todayBadge.title = `${todayTitle}: ${display}`
+        lastStatusAt = Date.now()
+    }
+
+    /** Refresh the corner badge from the same read-only endpoint as Test. */
+    async function refreshToday({ force = false } = {}) {
+        if (!todayBadge || document.hidden || !client.isConfigured()) { return }
+        if (!force && Date.now() - lastStatusAt < STATUS_REFRESH_MS) { return }
+        if (statusInFlight) { return statusInFlight }
+        statusInFlight = (async () => {
+            try {
+                showToday(await client.checkConnection())
+            } catch (_err) {
+                clearToday()
+            }
+        })()
+        try { await statusInFlight } finally { statusInFlight = null }
+    }
+
+    if (todayBadge) {
+        client.statusRefreshTimer = setInterval(() => refreshToday({ force: true }), STATUS_REFRESH_MS)
+        refreshToday({ force: true })
     }
 
     function readForm() {
@@ -413,6 +457,7 @@ export function initWakaTime(options = {}) {
         input.addEventListener('change', () => {
             persistForm()
             setStatus('')
+            if (client.isConfigured()) { refreshToday({ force: true }) } else { clearToday() }
         })
     }
 
@@ -423,8 +468,10 @@ export function initWakaTime(options = {}) {
         setStatus('Testing…', 'pending')
         try {
             const today = await client.checkConnection(config)
+            showToday(today)
             setStatus(today && today !== 'Connected' ? `Connected · today: ${today}` : 'Connected', 'ok')
         } catch (err) {
+            clearToday()
             setStatus(err?.message || 'Connection failed', 'error')
         } finally {
             testButton.disabled = false
@@ -440,7 +487,7 @@ export function initWakaTime(options = {}) {
         projectPromptInFlight = true
         client.pauseTracking()
         try {
-            await client.checkConnection()
+            showToday(await client.checkConnection())
             const answer = prompt(
                 `${text('wakatime.project-question', "What's the name of your project (for WakaTime)?")}\n\n` +
                 text('wakatime.project-warning', "Make sure this stays consistent, otherwise you'll have several instances of one project."),
@@ -451,6 +498,7 @@ export function initWakaTime(options = {}) {
             if (project) { client.saveConfig({ project }) }
         } catch (_err) {
             // Invalid or unreachable credentials: leave the project as-is.
+            clearToday()
         } finally {
             projectPromptInFlight = false
             client.resumeTracking()
@@ -468,6 +516,7 @@ export function initWakaTime(options = {}) {
     document.addEventListener('fileSaved', (event) => {
         const active = options.getActiveFile?.() || {}
         client.trackFile({ fn: event.detail.fn || active.fn, editor: active.editor, isWrite: true })
+        refreshToday()
     })
 
     // Coming back to the tab after an idle period starts a new session; the
@@ -476,6 +525,7 @@ export function initWakaTime(options = {}) {
         if (document.hidden) { return }
         const active = options.getActiveFile?.() || {}
         client.trackFile(active)
+        refreshToday()
     }
     document.addEventListener('visibilitychange', resume)
     window.addEventListener('focus', resume)

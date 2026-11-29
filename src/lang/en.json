@@ -50,6 +50,7 @@
             "api-key": "API Key",
             "api-key-help": "Get your API key",
             "test": "Test connection",
+            "today-title": "Today's coding time",
             "project-question": "What's the name of your project (for WakaTime)",
             "project-warning": "Make sure this stays consistent, otherwise you'll have several instances of one project.",
             "note": "Coding activity is sent to WakaTime as you edit files. These settings are stored in this browser only."

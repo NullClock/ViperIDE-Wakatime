@@ -22,7 +22,7 @@ const HEARTBEAT_TIMEOUT_MS = 2 * 60 * 1000
 const MAX_BATCH = 25
 const MAX_QUEUE = 200
 const FLUSH_DELAY_MS = 1000
-const PROJECT_NAME = 'ViperIDE'
+export const DEFAULT_PROJECT_NAME = 'ViperIDE'
 
 const LANGUAGES = {
     py: 'Python', pyi: 'Python', json: 'JSON', jsonc: 'JSON', md: 'Markdown',
@@ -66,6 +66,13 @@ export function normalizeApiUrl(value) {
 }
 
 
+/** Keep the project name stable; an empty answer falls back to the default. */
+export function normalizeProjectName(value) {
+    const name = String(value ?? '').trim()
+    return name || DEFAULT_PROJECT_NAME
+}
+
+
 export function languageForFile(fn) {
     const name = String(fn || '').split('/').pop().toLowerCase()
     const ext = name.includes('.') ? name.split('.').pop() : name
@@ -100,7 +107,7 @@ function basicAuth(apiKey) {
  * milliseconds, matching Date.now(), and is converted to epoch seconds.
  */
 export function buildHeartbeat({ fn, editor, isWrite = false, time = Date.now(),
-                                 plugin = 'ViperIDE', project = PROJECT_NAME }) {
+                                 plugin = 'ViperIDE', project = DEFAULT_PROJECT_NAME }) {
     if (!fn) { return null }
     const entity = String(fn).startsWith('/') ? String(fn) : '/' + fn
     const heartbeat = {
@@ -146,6 +153,7 @@ export class WakaTime {
         this.lastSentAt = 0
         this.flushTimer = null
         this.sending = null
+        this.paused = false
         this.lastErrorAt = 0
         this.config = this.loadConfig()
     }
@@ -161,6 +169,7 @@ export class WakaTime {
             apiUrl: normalizeApiUrl(saved?.apiUrl || DEFAULT_API_URL),
             apiKey: String(saved?.apiKey || '').trim(),
             enabled: saved?.enabled !== false,
+            project: normalizeProjectName(saved?.project ?? DEFAULT_PROJECT_NAME),
         }
     }
 
@@ -171,6 +180,7 @@ export class WakaTime {
             apiUrl: normalizeApiUrl(patch.apiUrl ?? previous.apiUrl),
             apiKey: String(patch.apiKey ?? previous.apiKey).trim(),
             enabled: patch.enabled ?? previous.enabled,
+            project: normalizeProjectName(patch.project ?? previous.project),
         }
         try {
             this.storage?.setItem(STORAGE_KEY, JSON.stringify(config))
@@ -184,12 +194,30 @@ export class WakaTime {
             this.queue = []
             this.lastFile = null
             this.lastSentAt = 0
+        } else if (previous.project !== config.project) {
+            // A project chosen on device connect must also label activity that
+            // was buffered while the connection check/prompt was in flight.
+            for (const heartbeat of this.queue) { heartbeat.project = config.project }
         }
         return config
     }
 
     isConfigured() {
         return this.config.enabled && this.config.apiKey !== ''
+    }
+
+    /** Hold buffered activity until the device-open project prompt is resolved. */
+    pauseTracking() {
+        this.paused = true
+        if (this.flushTimer) {
+            clearTimeout(this.flushTimer)
+            this.flushTimer = null
+        }
+    }
+
+    resumeTracking() {
+        this.paused = false
+        if (this.queue.length) { this.scheduleFlush() }
     }
 
     /**
@@ -204,7 +232,9 @@ export class WakaTime {
             return false
         }
 
-        const heartbeat = buildHeartbeat({ fn, editor, isWrite, time: now, plugin: this.plugin })
+        const heartbeat = buildHeartbeat({
+            fn, editor, isWrite, time: now, plugin: this.plugin, project: this.config.project,
+        })
         if (!heartbeat) { return false }
 
         this.queue.push(heartbeat)
@@ -214,6 +244,7 @@ export class WakaTime {
         this.lastFile = fn
         this.lastSentAt = now
 
+        if (this.paused) { return true }
         if (isWrite || this.queue.length >= MAX_BATCH) {
             this.flush()
         } else {
@@ -241,7 +272,7 @@ export class WakaTime {
             clearTimeout(this.flushTimer)
             this.flushTimer = null
         }
-        if (!this.isConfigured() || this.queue.length === 0) { return 0 }
+        if (this.paused || !this.isConfigured() || this.queue.length === 0) { return 0 }
 
         const batch = this.queue.splice(0, MAX_BATCH)
         this.sending = this._sendBatch(batch, keepalive)
@@ -329,6 +360,11 @@ export class WakaTime {
 /** Wire the side-menu panel and the editor's activity signals. */
 export function initWakaTime(options = {}) {
     const client = new WakaTime(options)
+    const translate = options.t ?? ((key) => key)
+    const text = (key, fallback) => {
+        const value = translate(key)
+        return value && value !== key ? String(value) : fallback
+    }
     const get = (id) => document.getElementById(id)
 
     const enabled = get('wakatime-enabled')
@@ -385,6 +421,32 @@ export function initWakaTime(options = {}) {
             setStatus(err?.message || 'Connection failed', 'error')
         } finally {
             testButton.disabled = false
+        }
+    })
+
+    // A new device session is the moment to choose the WakaTime project. Check
+    // the credentials first, and hold heartbeats buffered during device init so
+    // they are labelled with the name the user actually chose.
+    let projectPromptInFlight = false
+    document.addEventListener('deviceConnected', async () => {
+        if (projectPromptInFlight || !client.isConfigured()) { return }
+        projectPromptInFlight = true
+        client.pauseTracking()
+        try {
+            await client.checkConnection()
+            const answer = prompt(
+                `${text('wakatime.project-question', "What's the name of your project (for WakaTime)?")}\n\n` +
+                text('wakatime.project-warning', "Make sure this stays consistent, otherwise you'll have several instances of one project."),
+                client.config.project,
+            )
+            if (answer == null) { return }
+            const project = answer.trim()
+            if (project) { client.saveConfig({ project }) }
+        } catch (_err) {
+            // Invalid or unreachable credentials: leave the project as-is.
+        } finally {
+            projectPromptInFlight = false
+            client.resumeTracking()
         }
     })
 

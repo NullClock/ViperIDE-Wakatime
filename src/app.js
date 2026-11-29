@@ -2349,6 +2349,7 @@ function showOfflineReadyToast(version) {
     setupTabs(QID('terminal-container'))
 
     wakatime = initWakaTime({
+        t: T,
         pluginVersion: VIPER_IDE_VERSION,
         machineName: getUserUID(),
         getActiveFile: () => ({ fn: editorFn, editor }),

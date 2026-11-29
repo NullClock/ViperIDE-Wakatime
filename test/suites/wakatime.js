@@ -9,7 +9,8 @@
 
 import { assert } from 'chai'
 import {
-    WakaTime, STORAGE_KEY, DEFAULT_API_URL, normalizeApiUrl, buildHeartbeat,
+    WakaTime, STORAGE_KEY, DEFAULT_API_URL, DEFAULT_PROJECT_NAME,
+    normalizeApiUrl, normalizeProjectName, buildHeartbeat,
 } from '../../src/wakatime.js'
 
 
@@ -98,6 +99,7 @@ describe('WakaTime', () => {
         assert.equal(c.config.apiUrl, DEFAULT_API_URL)
         assert.equal(c.config.apiKey, '')
         assert.isTrue(c.config.enabled)
+        assert.equal(c.config.project, DEFAULT_PROJECT_NAME)
         assert.isFalse(c.isConfigured())
     })
 
@@ -106,19 +108,22 @@ describe('WakaTime', () => {
             apiUrl: 'https://example.com/api/v1/',
             apiKey: 'waka_saved',
             enabled: false,
+            project: '  weather-station  ',
         }))
         const c = client()
         assert.equal(c.config.apiUrl, 'https://example.com/api/v1')
         assert.equal(c.config.apiKey, 'waka_saved')
         assert.isFalse(c.config.enabled)
+        assert.equal(c.config.project, 'weather-station')
     })
 
     it('persists and normalizes a config patch', () => {
         const c = client()
-        c.saveConfig({ apiUrl: 'https://example.com/api/v1/users/current/heartbeats.bulk', apiKey: '  waka_123  ' })
+        c.saveConfig({ apiUrl: 'https://example.com/api/v1/users/current/heartbeats.bulk', apiKey: '  waka_123  ', project: '  robot  ' })
         const saved = JSON.parse(storage.getItem(STORAGE_KEY))
         assert.equal(saved.apiUrl, 'https://example.com/api/v1')
         assert.equal(saved.apiKey, 'waka_123')
+        assert.equal(saved.project, 'robot')
         assert.equal(c.config.apiUrl, saved.apiUrl)
     })
 
@@ -130,6 +135,12 @@ describe('WakaTime', () => {
         // Non-http(s) schemes must fall back to the default rather than being used in fetch().
         assert.equal(normalizeApiUrl('javascript:alert(1)'), DEFAULT_API_URL)
         assert.equal(normalizeApiUrl('ftp://example.com/api'), DEFAULT_API_URL)
+    })
+
+    it('normalizes the project name, falling back to the default', () => {
+        assert.equal(normalizeProjectName('  sensor-node  '), 'sensor-node')
+        assert.equal(normalizeProjectName(''), DEFAULT_PROJECT_NAME)
+        assert.equal(normalizeProjectName(null), DEFAULT_PROJECT_NAME)
     })
 
     /*
@@ -194,6 +205,40 @@ describe('WakaTime', () => {
         assert.equal(hb.cursorpos, 2)
         assert.isTrue(hb.is_write)
         assert.equal(hb.plugin, 'ViperIDE/0.6.7')
+    })
+
+    it('uses the configured project name in tracked heartbeats', async () => {
+        const c = client()
+        c.saveConfig({ apiKey: 'waka_123', project: 'weather-station' })
+        c.trackFile({ fn: '/main.py', editor: editorView('x', 0) })
+
+        assert.equal(c.queue[0].project, 'weather-station')
+        await c.flush()
+        assert.equal(JSON.parse(fetchImpl.calls[0].options.body)[0].project, 'weather-station')
+    })
+
+    it('relabels buffered heartbeats when the project name changes', () => {
+        const c = client()
+        c.saveConfig({ apiKey: 'waka_123' })
+        c.trackFile({ fn: '/main.py', editor: editorView('x', 0) })
+        c.saveConfig({ project: 'weather-station' })
+        assert.equal(c.queue[0].project, 'weather-station')
+    })
+
+    it('holds heartbeats while tracking is paused and sends them on resume', async () => {
+        const c = client()
+        c.saveConfig({ apiKey: 'waka_123' })
+        c.pauseTracking()
+        c.trackFile({ fn: '/main.py', editor: editorView('x', 0), isWrite: true })
+
+        assert.equal(await c.flush(), 0)
+        assert.equal(c.queue.length, 1)
+        assert.equal(fetchImpl.calls.length, 0)
+
+        c.saveConfig({ project: 'weather-station' })
+        c.resumeTracking()
+        assert.equal(await c.flush(), 1)
+        assert.equal(JSON.parse(fetchImpl.calls[0].options.body)[0].project, 'weather-station')
     })
 
     it('POSTs heartbeats to the bulk route with basic auth', async () => {

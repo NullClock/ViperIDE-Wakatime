@@ -143,6 +143,15 @@ describe('WakaTime', () => {
         assert.equal(normalizeProjectName(null), DEFAULT_PROJECT_NAME)
     })
 
+    it('remembers recent projects in most-recently-used order', () => {
+        const c = client()
+        assert.deepEqual(c.config.recentProjects, [DEFAULT_PROJECT_NAME])
+        c.saveConfig({ project: 'weather-station' })
+        c.saveConfig({ project: 'robot-arm' })
+        c.saveConfig({ project: 'weather-station' })
+        assert.deepEqual(c.config.recentProjects, ['weather-station', 'robot-arm', DEFAULT_PROJECT_NAME])
+    })
+
     /*
      * Heartbeat timing
      */

@@ -523,6 +523,166 @@ body.loaded {
     line-height: 1.35;
 }
 
+.wakatime-project-hint {
+    opacity: 0.7;
+    font-size: 0.8em;
+    line-height: 1.25;
+}
+
+/* WakaTime Project Modal */
+
+.wakatime-modal[hidden] {
+    display: none;
+}
+
+.wakatime-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.wakatime-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+}
+
+.wakatime-modal-dialog {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    background: var(--bg-color-menu);
+    color: var(--fg-color);
+    border: 1px solid hsla(0, 0%, 60%, 0.35);
+    border-radius: 6px;
+    padding: 18px 20px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.wakatime-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.05em;
+    font-weight: bold;
+    color: var(--fg-color-highlight);
+}
+
+.wakatime-modal-desc {
+    margin: 0;
+    font-size: 0.88em;
+    line-height: 1.4;
+    padding: 8px 10px;
+    background: var(--bg-color-edit);
+    border-left: 3px solid var(--accent-color, var(--connected-passive));
+    border-radius: 3px;
+    opacity: 0.92;
+}
+
+.wakatime-modal-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.wakatime-modal-field label {
+    font-size: 0.88em;
+    font-weight: bold;
+}
+
+.wakatime-modal-field input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 9px;
+    background: var(--bg-color-edit);
+    border: 1px solid hsla(0, 0%, 60%, 0.45);
+    border-radius: 4px;
+    color: var(--fg-color-highlight);
+    font: inherit;
+    font-size: 0.95em;
+}
+
+.wakatime-modal-field input:focus {
+    outline: none;
+    border-color: var(--accent-color, var(--connected-passive));
+}
+
+.wakatime-modal-recent-wrap[hidden] {
+    display: none;
+}
+
+.wakatime-modal-recent-label {
+    font-size: 0.82em;
+    opacity: 0.75;
+    margin-bottom: 6px;
+}
+
+.wakatime-modal-recent {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wakatime-project-chip {
+    padding: 4px 10px;
+    font: inherit;
+    font-size: 0.85em;
+    background: var(--bg-color-edit);
+    color: var(--fg-color);
+    border: 1px solid hsla(0, 0%, 60%, 0.35);
+    border-radius: 14px;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+}
+
+.wakatime-project-chip:hover {
+    border-color: var(--fg-color-highlight);
+    color: var(--fg-color-highlight);
+}
+
+.wakatime-project-chip.active {
+    border-color: var(--connected-passive);
+    color: var(--connected-passive);
+    font-weight: bold;
+}
+
+.wakatime-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.wakatime-modal-actions button {
+    padding: 6px 14px;
+    font: inherit;
+    font-size: 0.9em;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 1px solid hsla(0, 0%, 60%, 0.4);
+}
+
+.wakatime-modal-btn-secondary {
+    background: transparent;
+    color: var(--fg-color);
+}
+
+.wakatime-modal-btn-primary {
+    background: var(--accent-color, var(--connected-passive));
+    color: var(--bg-color, #111);
+    border-color: transparent !important;
+    font-weight: bold;
+}
+
 /* About */
 
 .about-header {

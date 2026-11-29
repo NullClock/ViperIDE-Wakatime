@@ -179,6 +179,12 @@
                         <input type="password" id="wakatime-api-key" placeholder="Paste your API key" spellcheck="false" autocomplete="off" autocapitalize="off"/>
                         <small><a href="https://wakatime.com/api-key" target="_blank" id="wakatime-api-key-help">Get your API key</a></small>
                     </div>
+                    <div class="wakatime-field">
+                        <label for="wakatime-project" id="wakatime-project-label">Active Project</label>
+                        <input type="text" id="wakatime-project" list="wakatime-project-list" placeholder="ViperIDE" spellcheck="false" autocomplete="off" autocapitalize="off"/>
+                        <datalist id="wakatime-project-list"></datalist>
+                        <small id="wakatime-project-hint" class="wakatime-project-hint">Used to group your coding time on WakaTime.</small>
+                    </div>
                     <div class="wakatime-actions">
                         <button type="button" id="wakatime-test">Test connection</button>
                         <span id="wakatime-status"></span>
@@ -234,6 +240,30 @@
                 <div id="logs" class="tab-content">
                     <!-- Logs content goes here -->
                 </div>
+            </div>
+        </div>
+    </div>
+    <div id="wakatime-project-modal" class="wakatime-modal" hidden>
+        <div class="wakatime-modal-backdrop"></div>
+        <div class="wakatime-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="wakatime-modal-title">
+            <div class="wakatime-modal-header">
+                <i class="fa-solid fa-clock"></i>
+                <span id="wakatime-modal-title">Select WakaTime Project</span>
+            </div>
+            <p id="wakatime-modal-desc" class="wakatime-modal-desc">
+                Unlike desktop editors, ViperIDE has no local folder to infer your project name from. Keep this consistent so all your sessions stay grouped under one project.
+            </p>
+            <div class="wakatime-modal-field">
+                <label for="wakatime-modal-project-input" id="wakatime-modal-input-label">Project name</label>
+                <input type="text" id="wakatime-modal-project-input" list="wakatime-project-list" placeholder="ViperIDE" spellcheck="false" autocomplete="off" autocapitalize="off"/>
+            </div>
+            <div id="wakatime-modal-recent-wrap" class="wakatime-modal-recent-wrap" hidden>
+                <div id="wakatime-modal-recent-label" class="wakatime-modal-recent-label">Recent projects</div>
+                <div id="wakatime-modal-recent" class="wakatime-modal-recent"></div>
+            </div>
+            <div class="wakatime-modal-actions">
+                <button type="button" id="wakatime-modal-cancel" class="wakatime-modal-btn-secondary">Keep current</button>
+                <button type="button" id="wakatime-modal-confirm" class="wakatime-modal-btn-primary">Confirm project</button>
             </div>
         </div>
     </div>

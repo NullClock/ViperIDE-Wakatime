@@ -23,6 +23,7 @@ const MAX_BATCH = 25
 const MAX_QUEUE = 200
 const FLUSH_DELAY_MS = 1000
 const STATUS_REFRESH_MS = 60 * 1000
+const MAX_RECENT_PROJECTS = 10
 export const DEFAULT_PROJECT_NAME = 'ViperIDE'
 
 const LANGUAGES = {
@@ -71,6 +72,24 @@ export function normalizeApiUrl(value) {
 export function normalizeProjectName(value) {
     const name = String(value ?? '').trim()
     return name || DEFAULT_PROJECT_NAME
+}
+
+
+/** Deduplicate and cap the list of recently used project names, keeping current first. */
+export function normalizeRecentProjects(list, currentProject) {
+    const seen = new Set()
+    const result = []
+    const add = (value) => {
+        const name = String(value ?? '').trim()
+        if (!name || seen.has(name)) { return }
+        seen.add(name)
+        result.push(name)
+    }
+    if (currentProject) { add(currentProject) }
+    if (Array.isArray(list)) {
+        for (const item of list) { add(item) }
+    }
+    return result.slice(0, MAX_RECENT_PROJECTS)
 }
 
 
@@ -167,22 +186,28 @@ export class WakaTime {
         } catch (_err) {
             // A corrupt or inaccessible localStorage entry is treated as unset.
         }
+        const project = normalizeProjectName(saved?.project ?? DEFAULT_PROJECT_NAME)
         return {
             apiUrl: normalizeApiUrl(saved?.apiUrl || DEFAULT_API_URL),
             apiKey: String(saved?.apiKey || '').trim(),
             enabled: saved?.enabled !== false,
-            project: normalizeProjectName(saved?.project ?? DEFAULT_PROJECT_NAME),
+            project,
+            recentProjects: normalizeRecentProjects(saved?.recentProjects, project),
         }
     }
 
     /** Persist a config patch to localStorage and return the normalized result. */
     saveConfig(patch = {}) {
         const previous = this.config
+        const project = normalizeProjectName(patch.project ?? previous.project)
+        const recentBase = patch.recentProjects ?? previous.recentProjects
+        const promoteCurrent = patch.project !== undefined ? project : null
         const config = {
             apiUrl: normalizeApiUrl(patch.apiUrl ?? previous.apiUrl),
             apiKey: String(patch.apiKey ?? previous.apiKey).trim(),
             enabled: patch.enabled ?? previous.enabled,
-            project: normalizeProjectName(patch.project ?? previous.project),
+            project,
+            recentProjects: normalizeRecentProjects(recentBase, promoteCurrent ?? project),
         }
         try {
             this.storage?.setItem(STORAGE_KEY, JSON.stringify(config))
@@ -381,6 +406,8 @@ export function initWakaTime(options = {}) {
     const enabled = get('wakatime-enabled')
     const apiUrl = get('wakatime-api-url')
     const apiKey = get('wakatime-api-key')
+    const projectInput = get('wakatime-project')
+    const projectDatalist = get('wakatime-project-list')
     const testButton = get('wakatime-test')
     const status = get('wakatime-status')
     const todayBadge = get('wakatime-today')
@@ -393,6 +420,19 @@ export function initWakaTime(options = {}) {
     enabled.checked = client.config.enabled
     apiUrl.value = client.config.apiUrl
     apiKey.value = client.config.apiKey
+
+    function syncProjectUi() {
+        if (projectInput) { projectInput.value = client.config.project }
+        if (projectDatalist) {
+            projectDatalist.replaceChildren()
+            for (const name of client.config.recentProjects) {
+                const opt = document.createElement('option')
+                opt.value = name
+                projectDatalist.appendChild(opt)
+            }
+        }
+    }
+    syncProjectUi()
 
     function setStatus(message, state = '') {
         if (!status) { return }
@@ -440,20 +480,23 @@ export function initWakaTime(options = {}) {
     }
 
     function readForm() {
-        return {
+        const patch = {
             enabled: enabled.checked,
             apiUrl: normalizeApiUrl(apiUrl.value),
             apiKey: apiKey.value.trim(),
         }
+        if (projectInput) { patch.project = normalizeProjectName(projectInput.value) }
+        return patch
     }
 
     function persistForm() {
         const config = client.saveConfig(readForm())
         apiUrl.value = config.apiUrl
+        syncProjectUi()
         return config
     }
 
-    for (const input of [enabled, apiUrl, apiKey]) {
+    for (const input of [enabled, apiUrl, apiKey, projectInput].filter(Boolean)) {
         input.addEventListener('change', () => {
             persistForm()
             setStatus('')
@@ -478,6 +521,87 @@ export function initWakaTime(options = {}) {
         }
     })
 
+    function promptForProject() {
+        const modal = get('wakatime-project-modal')
+        const modalInput = get('wakatime-modal-project-input')
+        const recentWrap = get('wakatime-modal-recent-wrap')
+        const recentList = get('wakatime-modal-recent')
+        const cancelBtn = get('wakatime-modal-cancel')
+        const confirmBtn = get('wakatime-modal-confirm')
+        const backdrop = modal?.querySelector('.wakatime-modal-backdrop')
+
+        if (!modal || !modalInput || !cancelBtn || !confirmBtn) {
+            const answer = prompt(
+                `${text('wakatime.project-question', "What's the name of your project (for WakaTime)?")}\n\n` +
+                text('wakatime.project-warning', "Make sure this stays consistent, otherwise you'll have several instances of one project."),
+                client.config.project,
+            )
+            return Promise.resolve(answer == null ? null : answer.trim())
+        }
+
+        return new Promise((resolve) => {
+            modalInput.value = client.config.project
+
+            const syncChips = () => {
+                if (!recentList || !recentWrap) { return }
+                const projects = client.config.recentProjects
+                recentList.replaceChildren()
+                recentWrap.hidden = projects.length === 0
+                const currentVal = modalInput.value.trim()
+                for (const name of projects) {
+                    const chip = document.createElement('button')
+                    chip.type = 'button'
+                    chip.className = 'wakatime-project-chip' + (name === currentVal ? ' active' : '')
+                    chip.textContent = name
+                    chip.addEventListener('click', () => {
+                        modalInput.value = name
+                        syncChips()
+                        modalInput.focus()
+                    })
+                    recentList.appendChild(chip)
+                }
+            }
+
+            syncChips()
+            modal.hidden = false
+            modalInput.focus()
+            modalInput.select()
+
+            const cleanup = (result) => {
+                modal.hidden = true
+                confirmBtn.removeEventListener('click', onConfirm)
+                cancelBtn.removeEventListener('click', onCancel)
+                backdrop?.removeEventListener('click', onCancel)
+                modalInput.removeEventListener('input', syncChips)
+                modalInput.removeEventListener('keydown', onKeyDown)
+                document.removeEventListener('keydown', onDocKeyDown)
+                resolve(result)
+            }
+
+            const onConfirm = () => cleanup(modalInput.value.trim())
+            const onCancel = () => cleanup(null)
+            const onKeyDown = (ev) => {
+                if (ev.key === 'Enter') {
+                    ev.preventDefault()
+                    onConfirm()
+                }
+            }
+            const onDocKeyDown = (ev) => {
+                if (ev.key === 'Escape') {
+                    ev.preventDefault()
+                    onCancel()
+                }
+            }
+
+            confirmBtn.addEventListener('click', onConfirm)
+            cancelBtn.addEventListener('click', onCancel)
+            backdrop?.addEventListener('click', onCancel)
+            modalInput.addEventListener('input', syncChips)
+            modalInput.addEventListener('keydown', onKeyDown)
+            document.addEventListener('keydown', onDocKeyDown)
+        })
+    }
+
     // A new device session is the moment to choose the WakaTime project. Check
     // the credentials first, and hold heartbeats buffered during device init so
     // they are labelled with the name the user actually chose.
@@ -488,14 +612,11 @@ export function initWakaTime(options = {}) {
         client.pauseTracking()
         try {
             showToday(await client.checkConnection())
-            const answer = prompt(
-                `${text('wakatime.project-question', "What's the name of your project (for WakaTime)?")}\n\n` +
-                text('wakatime.project-warning', "Make sure this stays consistent, otherwise you'll have several instances of one project."),
-                client.config.project,
-            )
-            if (answer == null) { return }
-            const project = answer.trim()
-            if (project) { client.saveConfig({ project }) }
+            const project = await promptForProject()
+            if (project) {
+                client.saveConfig({ project })
+                syncProjectUi()
+            }
         } catch (_err) {
             // Invalid or unreachable credentials: leave the project as-is.
             clearToday()

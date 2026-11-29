@@ -379,6 +379,22 @@ describe('WakaTime', () => {
         assert.equal(fetchImpl.calls[0].options.method, 'GET')
     })
 
+    it('falls back to the Hackatime statusbar route on a 404', async () => {
+        const apiUrl = 'https://hackatime.hackclub.com/api/hackatime/v1'
+        fetchImpl = makeFetch((url) => url.includes('/status_bar/today')
+            ? { ok: false, status: 404 }
+            : { ok: true, status: 200, json: async () => ({ data: { grand_total: { text: '45m' } } }) })
+        const c = client()
+        c.saveConfig({ apiUrl, apiKey: 'waka_123' })
+
+        assert.equal(await c.checkConnection(), '45m')
+        assert.equal(fetchImpl.calls.length, 2)
+        assert.equal(fetchImpl.calls[0].url,
+            `${apiUrl}/users/current/status_bar/today?api_key=waka_123`)
+        assert.equal(fetchImpl.calls[1].url,
+            `${apiUrl}/users/current/statusbar/today?api_key=waka_123`)
+    })
+
     it('reports an invalid key and refuses to test an empty one', async () => {
         fetchImpl = makeFetch(() => ({ ok: false, status: 401 }))
         const c = client()

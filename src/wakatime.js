@@ -318,20 +318,27 @@ export class WakaTime {
     }
 
     /**
-     * Verify the base url and key with the same read-only endpoint wakatime-cli
-     * uses for `--today`. No test heartbeat is written to the user's stats.
+     * Verify the base url and key with a read-only status endpoint. WakaTime
+     * uses `status_bar/today`; Hackatime and similar compatible servers use
+     * `statusbar/today`, so fall back to that shape on a 404. No test heartbeat
+     * is written to the user's stats either way.
      */
     async checkConnection(config = this.config) {
         const apiUrl = normalizeApiUrl(config.apiUrl)
         const apiKey = String(config.apiKey || '').trim()
         if (!apiKey) { throw new Error('Enter your API key first') }
 
-        const url = `${apiUrl}/users/current/status_bar/today?api_key=${encodeURIComponent(apiKey)}`
-        const response = await this.fetchImpl(url, {
-            method: 'GET',
-            cache: 'no-store',
-            headers: { 'User-Agent': this.userAgent },
-        })
+        const query = encodeURIComponent(apiKey)
+        const requestStatus = (path) => this.fetchImpl(
+            `${apiUrl}/users/current/${path}/today?api_key=${query}`,
+            {
+                method: 'GET',
+                cache: 'no-store',
+                headers: { 'User-Agent': this.userAgent },
+            },
+        )
+        let response = await requestStatus('status_bar')
+        if (response.status === 404) { response = await requestStatus('statusbar') }
         if (response.status === 401 || response.status === 403) {
             throw new Error('Invalid API key')
         }

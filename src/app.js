@@ -1616,8 +1616,9 @@ async function _loadContent(fn, content, editorElement, { external=null } = {}) 
 
         const scheduleSync = makeCoalesced(1000)
         addUpdateHandler(editor, (update) => {
-            // Typing and cursor moves are both coding signals for WakaTime.
-            if (wakatime && (update.docChanged || update.selectionSet)) {
+            // Only actual edits (keystrokes that change the document) are coding signals.
+            // Cursor-only moves (selectionSet without docChanged) are not activity.
+            if (wakatime && update.docChanged) {
                 wakatime.trackFile({ fn: getTabFileName(editorElement) || tabFn, editor })
             }
             if (!update.docChanged) return
@@ -2416,6 +2417,13 @@ function showOfflineReadyToast(version) {
         /* Typing into a port that is being brought back would only produce
            write-error toasts */
         if (!port || deviceState === 'reconnecting') return;
+        // Typing in the REPL is a coding signal for WakaTime. Dispatch before
+        // the write so the heartbeat is timestamped at the moment of input.
+        // Control sequences (escape codes, lone \r/\n) are excluded so that
+        // scrolling or terminal resizes don't count as activity.
+        if (/[^\x00-\x1f\x7f]/.test(data)) {
+            document.dispatchEvent(new CustomEvent('replTyped'))
+        }
         if (isInRunMode) {
             // Allow injecting input in run mode
             await port.write(data)

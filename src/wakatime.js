@@ -519,16 +519,13 @@ export function initWakaTime(options = {}) {
         refreshToday()
     })
 
-    // Coming back to the tab after an idle period starts a new session; the
-    // regular throttle decides whether enough time has passed since the last one.
-    function resume() {
-        if (document.hidden) { return }
+    // Typing in the REPL is a coding signal just like editing a file.
+    // app.js dispatches 'replTyped' on every onData event that contains actual
+    // printable input so we don't need to replicate that filtering here.
+    document.addEventListener('replTyped', () => {
         const active = options.getActiveFile?.() || {}
-        client.trackFile(active)
-        refreshToday()
-    }
-    document.addEventListener('visibilitychange', resume)
-    window.addEventListener('focus', resume)
+        if (active.fn) { client.trackFile(active) }
+    })
 
     // Don't lose heartbeats buffered just before the tab is closed.
     window.addEventListener('pagehide', () => client.flush({ keepalive: true }))

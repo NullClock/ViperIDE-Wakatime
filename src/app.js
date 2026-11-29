@@ -2421,7 +2421,7 @@ function showOfflineReadyToast(version) {
         // the write so the heartbeat is timestamped at the moment of input.
         // Control sequences (escape codes, lone \r/\n) are excluded so that
         // scrolling or terminal resizes don't count as activity.
-        if (/[^\x00-\x1f\x7f]/.test(data)) {
+        if (/[\x20-\x7e\u0080-\uffff]/.test(data)) {
             document.dispatchEvent(new CustomEvent('replTyped'))
         }
         if (isInRunMode) {

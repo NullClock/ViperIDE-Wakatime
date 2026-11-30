@@ -3,6 +3,12 @@
 ### ViperIDE Wakatime
 > This is a fork of the entire ViperIDE project, not an extension (ViperIDE lacks an extension system). Same build process, same tests, same codebase, now with Wakatime so you can track your coding time across the board.
 
+There is a hosted version of ViperIDE-Wakatime at [c.memblu.us.to](https://c.memblu.us.to/)
+
+The README below is ViperIDE's official README, and links point to viper-ide.org instead of ViperIDE-Wakatime. (c.memblu.us.to)
+
+----
+
 [![StandWithUkraine](https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/badges/StandWithUkraine.svg)](https://github.com/vshymanskyy/StandWithUkraine/blob/main/docs/README.md) 
 [![GitHub Repo stars](https://img.shields.io/github/stars/vshymanskyy/ViperIDE?style=flat-square&color=green)](https://github.com/vshymanskyy/ViperIDE/stargazers) 
 [![GitHub issues](https://img.shields.io/github/issues-raw/vshymanskyy/ViperIDE?style=flat-square&label=issues&color=green)](https://github.com/vshymanskyy/ViperIDE/issues) 
